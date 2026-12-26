@@ -102,9 +102,14 @@ CREATE TABLE IF NOT EXISTS gestiones (
     factor_excedente        NUMERIC(8,4)  NOT NULL DEFAULT 1.1000 CHECK (factor_excedente >= 1.0000),
     dia_aporte_mensual      INT           NOT NULL DEFAULT 25 CHECK (dia_aporte_mensual BETWEEN 1 AND 28),
     dia_interes_corte       INT           NOT NULL DEFAULT 28 CHECK (dia_interes_corte BETWEEN 1 AND 31),
+    cierre_anual_automatico BOOLEAN       NOT NULL DEFAULT FALSE,
+    dia_cierre_anual        INT           CHECK (dia_cierre_anual IS NULL OR dia_cierre_anual BETWEEN 1 AND 31),
+    cierre_solicitado_por   UUID          REFERENCES usuarios(id),  -- Señal para que el Worker ejecute el cierre manual
+    cierre_solicitado_at    TIMESTAMPTZ,
     cerrada                 BOOLEAN       NOT NULL DEFAULT FALSE,
     created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
-    CHECK (fecha_fin > fecha_inicio)
+    CHECK (fecha_fin > fecha_inicio),
+    CHECK (cierre_anual_automatico = FALSE OR dia_cierre_anual IS NOT NULL)
 );
 
 -- 7. DESCUENTOS CONFIGURABLES DE CIERRE ANUAL (Cena, Mantenimiento de Sistema, etc.)
