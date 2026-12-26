@@ -42,7 +42,7 @@ Autentica a un usuario (`ADMINISTRADOR`, `OPERADOR` o `SOCIO`) por `ci` + `compl
     "expiresInSeconds": 900,
     "refreshToken": "base64_64_bytes_token...",
     "user": {
-      "id": 15,
+      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "ci": "1892666",
       "complement": "1D",
       "role": "SOCIO",
@@ -271,7 +271,7 @@ Ficha completa del socio + vista resumen financiera de la gestión activa.
   ```json
   {
     "id": 12,
-    "userId": 15,
+    "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
     "ci": "1892666",
     "complement": "1D",
     "firstName": "ROSMERY",
@@ -369,7 +369,7 @@ Alta atómica de un socio nuevo.
   ```json
   {
     "id": 201,
-    "userId": 204,
+    "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
     "affiliationId": 205,
     "ci": "7179895",
     "complement": null,
