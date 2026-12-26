@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Secrets & Local Env
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+**/appsettings.Local.json
+
+# Datos sensibles de socios (planillas Excel reales)
+*.xls
+*.xlsx
+contexto/excels-migracion/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# OS / Editors
+.DS_Store
+Thumbs.db

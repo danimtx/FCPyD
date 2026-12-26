@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fcpyd.Api/Fcpyd.Api.csproj" />
+    <Project Path="src/Fcpyd.Application/Fcpyd.Application.csproj" />
+    <Project Path="src/Fcpyd.Domain/Fcpyd.Domain.csproj" />
+    <Project Path="src/Fcpyd.Infrastructure/Fcpyd.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fcpyd.Application.Tests/Fcpyd.Application.Tests.csproj" />
+    <Project Path="tests/Fcpyd.Domain.Tests/Fcpyd.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
