@@ -19,6 +19,11 @@
    - Montos y saldos: `decimal` (`NUMERIC(18,2)`), redondeo `MidpointRounding.AwayFromZero` antes de persistir cada asiento.
    - Tasas y factores: `decimal` (`NUMERIC(8,4)`).
    - Zona horaria de negocio: **`America/La_Paz` (UTC-4)** para determinación de fecha actual, periodos y calendario del Worker.
+4. **Paginación basada en Token (Cursor):**
+   - Todo endpoint paginado (ej. `GET /api/v1/members/{memberId}/kardex`) utiliza `pageToken` (cursor Base64URL opaco) + `pageSize` en la petición y devuelve `nextPageToken` (`null` en la última página) + `hasMore`. Si `pageToken` es inválido, responde `400 VALIDACION_FALLIDA`.
+5. **Estrategia de IDs (Híbrida):**
+   - `Guid` (`UUID`) para `memberId`, `affiliationId` y `userId`.
+   - `long` (`BIGINT`) para `movementId` (`kardex_movimientos.id`), `fiscalYearId` (`gestiones.id`), `discountId` (`descuentos_cierre_anual.id`) y `ejecuciones_worker.id`.
 
 ---
 

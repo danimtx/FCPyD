@@ -5,6 +5,8 @@
 > - **Rutas limpias:** `/kardex` es exclusivamente de **lectura (`GET`)**; las operaciones de negocio (`POST`) registran los asientos en el Kardex automáticamente dentro de transacciones ACID.
 > - **Código y propiedades JSON en inglés (`camelCase`); mensajes de error en español.**
 > - **Montos monetarios:** `decimal` redondeado siempre a **2 decimales** (Bolivianos).
+> - **Identificadores (IDs):** `Guid` (`UUID`) para `memberId` y `affiliationId`; `long` (`BIGINT`) para `movementId`, `fiscalYearId` y `discountId`.
+> - **Paginación por Token (Cursor):** todo endpoint listado/paginado recibe `pageSize` y `pageToken` (opcional, Base64URL opaco) y devuelve `items`, `pageSize`, `nextPageToken` (`null` en la última página) y `hasMore`.
 > - **Errores:** Usar siempre `ErrorCatalog` + `DomainException` con el formato estándar `{ statusCode, code, message, errors, traceId }`.
 
 ---
@@ -15,17 +17,17 @@
 Consulta el historial cronológico inmutable de movimientos de un socio y el resumen financiero de la gestión consultada.
 
 - **Permisos:** `ADMINISTRADOR`, `OPERADOR`.
-- **Path Params:** `memberId` *(long)*.
+- **Path Params:** `memberId` *(Guid / UUID)*.
 - **Query Params:**
   - `fiscalYearId` *(opcional, long; defecto gestión activa)*
-  - `affiliationId` *(opcional, long; defecto afiliación activa/última; `ADMINISTRADOR` puede consultar históricas)*
+  - `affiliationId` *(opcional, Guid / UUID; defecto afiliación activa/última; `ADMINISTRADOR` puede consultar históricas)*
   - `type` *(opcional, string; filtro por `tipo_movimiento`)*
-  - `page` *(int, default `1`)*, `pageSize` *(int, default `50`, máx. `100`)*
+  - `pageSize` *(opcional, int, default `50`, máx. `100`)* y `pageToken` *(opcional, string opaco Base64URL de la página anterior; omitir para la primera página)*
 - **Response `200 OK`:**
   ```json
   {
-    "memberId": 12,
-    "affiliationId": 12,
+    "memberId": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
+    "affiliationId": "b2c3d4e5-6f7a-48b9-8c0d-2e3f4a5b6c7d",
     "fiscalYearCode": "2026-2027",
     "summary": {
       "openingBalance": 2300.27,
@@ -53,12 +55,12 @@ Consulta el historial cronológico inmutable de movimientos de un socio y el res
         "createdAt": "2026-06-25T06:00:05Z"
       }
     ],
-    "page": 1,
     "pageSize": 50,
-    "totalCount": 14
+    "nextPageToken": "eyJsYXN0TW92ZW1lbnRJZCI6MTA1NH0",
+    "hasMore": true
   }
   ```
-- **Errores posibles:** `404 SOCIO_NO_ENCONTRADO`, `404 GESTION_NO_ENCONTRADA`.
+- **Errores posibles:** `400 VALIDACION_FALLIDA` (`pageSize` fuera de rango o `pageToken` inválido), `404 SOCIO_NO_ENCONTRADO`, `404 GESTION_NO_ENCONTRADA`.
 
 ---
 
@@ -97,7 +99,7 @@ Resumen mensual consolidado del fondo para conciliación contra las planillas de
 Registro manual excepcional de un aporte mensual (cuando un socio no fue procesado por el Worker, ej. pausa puntual o regularización en caja). Inserta automáticamente el asiento `APORTE_MENSUAL` en el Kardex.
 
 - **Permisos:** `ADMINISTRADOR`, `OPERADOR`.
-- **Path Params:** `memberId` *(long)*.
+- **Path Params:** `memberId` *(Guid / UUID)*.
 - **Request Body:**
   ```json
   {
@@ -113,8 +115,8 @@ Registro manual excepcional de un aporte mensual (cuando un socio no fue procesa
   ```json
   {
     "movementId": 1205,
-    "memberId": 12,
-    "affiliationId": 12,
+    "memberId": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
+    "affiliationId": "b2c3d4e5-6f7a-48b9-8c0d-2e3f4a5b6c7d",
     "movementType": "APORTE_MENSUAL",
     "amount": 100.00,
     "previousBalance": 2400.27,
@@ -135,7 +137,7 @@ Registro manual excepcional de un aporte mensual (cuando un socio no fue procesa
 Registra un retiro parcial de ahorros (`amount < saldo_actual`) e inserta automáticamente `RETIRO_PARCIAL` (monto negativo) en el Kardex.
 
 - **Permisos:** `ADMINISTRADOR`.
-- **Path Params:** `memberId` *(long)*.
+- **Path Params:** `memberId` *(Guid / UUID)*.
 - **Request Body:**
   ```json
   {
@@ -148,8 +150,8 @@ Registra un retiro parcial de ahorros (`amount < saldo_actual`) e inserta autom�
   ```json
   {
     "movementId": 1250,
-    "memberId": 12,
-    "affiliationId": 12,
+    "memberId": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
+    "affiliationId": "b2c3d4e5-6f7a-48b9-8c0d-2e3f4a5b6c7d",
     "movementType": "RETIRO_PARCIAL",
     "amount": -500.00,
     "previousBalance": 2500.27,
@@ -169,7 +171,7 @@ Registra un retiro parcial de ahorros (`amount < saldo_actual`) e inserta autom�
 Ejecuta el retiro definitivo (liquidación del 100% del saldo sin interés proporcional), inserta `RETIRO_DEFINITIVO` en el Kardex, pasa la afiliación a `RETIRADA_RECUPERABLE`, desactiva al usuario, revoca sus `refresh_tokens` y cancela sus pausas activas.
 
 - **Permisos:** `ADMINISTRADOR`.
-- **Path Params:** `memberId` *(long)*.
+- **Path Params:** `memberId` *(Guid / UUID)*.
 - **Request Body:**
   ```json
   {
@@ -181,8 +183,8 @@ Ejecuta el retiro definitivo (liquidación del 100% del saldo sin interés propo
   ```json
   {
     "movementId": 1310,
-    "memberId": 12,
-    "affiliationId": 12,
+    "memberId": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
+    "affiliationId": "b2c3d4e5-6f7a-48b9-8c0d-2e3f4a5b6c7d",
     "affiliationStatus": "RETIRADA_RECUPERABLE",
     "liquidatedAmount": 2000.27,
     "minimumRecoveryAmount": 1000.14,

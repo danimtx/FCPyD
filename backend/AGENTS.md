@@ -20,6 +20,10 @@ Este archivo define las reglas obligatorias para cualquier desarrollador o agent
 - **`../database/` (Base de Datos — raíz del repositorio):**
   - Todo lo relacionado con la creación del esquema, triggers, índices, semillas (`database/init/`) y scripts de migración histórica (`database/migration/`) **debe vivir en `database/` en la raíz del proyecto**, nunca suelto dentro de `backend/`.
   - **Sin Stored Procedures:** Todas las consultas se implementan en C# (EF Core / Dapper) apoyándose en índices de PostgreSQL.
+- **Paginación basada en Token / Cursor (Obligatoria):** Todos los endpoints paginados del backend usan paginación por cursor (`pageToken` y `pageSize` en query params; nunca `page` numérico / `OFFSET`). La respuesta incluye `items`, `pageSize`, `nextPageToken` (`string` opaco Base64URL o `null` si no hay más páginas) y `hasMore` (`bool`). Un `pageToken` inválido o corrupto devuelve `400 VALIDACION_FALLIDA`.
+- **Estrategia de IDs (Híbrida):**
+  - **`Guid` (`UUID` en PostgreSQL):** entidades de negocio expuestas en URLs/APIs (`usuarios`, `socios`, `afiliaciones`, `pausas_aportes`, `solicitudes_cambio_cuota`) para evitar enumeración.
+  - **`long` (`BIGINT IDENTITY` en PostgreSQL):** `kardex_movimientos` (garantiza orden secuencial estricto sin empates en transacciones multi-asiento y cursor compacto), `gestiones`, `descuentos_cierre_anual` y tablas técnicas internas (`refresh_tokens`, `ejecuciones_worker`, `codigos_verificacion_otp`, `auditoria_reseteo_password`).
 
 ---
 

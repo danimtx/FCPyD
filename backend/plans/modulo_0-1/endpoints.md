@@ -16,6 +16,8 @@
 >   }
 >   ```
 > - **Montos monetarios:** siempre `decimal` redondeado a **2 decimales** (Bolivianos).
+> - **Identificadores (IDs):** `Guid` (`UUID`) para `userId`, `memberId` (`id` de socio), `affiliationId` y `pauseId`.
+> - **Paginación por Token (Cursor):** todo endpoint listado/paginado recibe `pageSize` y `pageToken` (opcional, Base64URL opaco) y devuelve `items`, `pageSize`, `nextPageToken` (`null` en la última página) y `hasMore`.
 
 ---
 
@@ -233,13 +235,13 @@ Listado paginado del padrón + buscador instantáneo por C.I., complemento, nomb
 - **Query Params:**
   - `q` *(opcional, string)*: filtro parcial insensible a mayúsculas/minúsculas y acentos sobre `ci`, `complement`, `firstName`, `lastName`.
   - `status` *(opcional, enum)*: `ACTIVA`, `RETIRADA_RECUPERABLE`, `CERRADA_DEFINITIVAMENTE`.
-  - `page` *(opcional, int, default `1`)* y `pageSize` *(opcional, int, default `25`, máx. `100`)*.
+  - `pageSize` *(opcional, int, default `25`, máx. `100`)* y `pageToken` *(opcional, string opaco Base64URL devuelto por la página anterior; omitir para la primera página)*.
 - **Response `200 OK`:**
   ```json
   {
     "items": [
       {
-        "id": 12,
+        "id": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
         "ci": "1892666",
         "complement": "1D",
         "firstName": "ROSMERY",
@@ -252,12 +254,13 @@ Listado paginado del padrón + buscador instantáneo por C.I., complemento, nomb
         "currentBalance": 2300.27
       }
     ],
-    "page": 1,
     "pageSize": 25,
-    "totalCount": 200
+    "nextPageToken": "eyJsYXN0SWQiOjI1fQ",
+    "hasMore": true
   }
   ```
 - **Errores posibles:**
+  - `400 VALIDACION_FALLIDA` — `pageSize` fuera de rango (`1..100`) o `pageToken` inválido/corrupto.
   - `401 NO_AUTENTICADO` / `403 SIN_PERMISOS`.
 
 ---
@@ -266,11 +269,11 @@ Listado paginado del padrón + buscador instantáneo por C.I., complemento, nomb
 Ficha completa del socio + vista resumen financiera de la gestión activa.
 
 - **Permisos:** `ADMINISTRADOR`, `OPERADOR`.
-- **Path Params:** `id` *(long, ID del socio)*.
+- **Path Params:** `id` *(Guid / UUID del socio)*.
 - **Response `200 OK`:**
   ```json
   {
-    "id": 12,
+    "id": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
     "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
     "ci": "1892666",
     "complement": "1D",
@@ -281,7 +284,7 @@ Ficha completa del socio + vista resumen financiera de la gestión activa.
     "isUserActive": true,
     "monthlyFee": 100.00,
     "activeAffiliation": {
-      "id": 12,
+      "id": "b2c3d4e5-6f7a-48b9-8c0d-2e3f4a5b6c7d",
       "affiliationNumber": 1,
       "joinYear": 2024,
       "joinMonth": 9,
@@ -307,16 +310,16 @@ Ficha completa del socio + vista resumen financiera de la gestión activa.
 Historial completo de ciclos de afiliación del socio (1ª, 2ª afiliación, retiros definitivos y elegibilidad de recuperación).
 
 - **Permisos:** `ADMINISTRADOR`, `OPERADOR`.
-- **Path Params:** `id` *(long, ID del socio)*.
+- **Path Params:** `id` *(Guid / UUID del socio)*.
 - **Response `200 OK`:**
   ```json
   {
-    "memberId": 12,
+    "memberId": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
     "ci": "4120747",
     "complement": null,
     "affiliations": [
       {
-        "id": 8,
+        "id": "11111111-2222-4333-8444-555555555555",
         "affiliationNumber": 1,
         "joinYear": 2023,
         "joinMonth": 6,
@@ -327,7 +330,7 @@ Historial completo de ciclos de afiliación del socio (1ª, 2ª afiliación, ret
         "isRecoverable": false
       },
       {
-        "id": 45,
+        "id": "66666666-7777-4888-8999-aaaaaaaaaaaa",
         "affiliationNumber": 2,
         "joinYear": 2025,
         "joinMonth": 4,
@@ -368,9 +371,9 @@ Alta atómica de un socio nuevo.
 - **Response `201 Created`:**
   ```json
   {
-    "id": 201,
+    "id": "c3d4e5f6-7a8b-49c0-8d1e-3f4a5b6c7d8e",
     "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "affiliationId": 205,
+    "affiliationId": "d4e5f6a7-8b9c-40d1-8e2f-4a5b6c7d8e9f",
     "ci": "7179895",
     "complement": null,
     "fullName": "ABIGAIL SOLEDAD ABAN PIZARRO",
@@ -391,7 +394,7 @@ Alta atómica de un socio nuevo.
 Actualiza datos personales de la ficha del socio (re-cifrando PII y recalculando blind indexes). **No modifica `monthlyFee` ni saldos.**
 
 - **Permisos:** `ADMINISTRADOR`, `OPERADOR` *(corrección de `ci`, `complement` o `email` restringida solo a `ADMINISTRADOR`)*.
-- **Path Params:** `id` *(long)*.
+- **Path Params:** `id` *(Guid / UUID)*.
 - **Request Body:**
   ```json
   {
@@ -405,7 +408,7 @@ Actualiza datos personales de la ficha del socio (re-cifrando PII y recalculando
 - **Response `200 OK`:**
   ```json
   {
-    "id": 201,
+    "id": "c3d4e5f6-7a8b-49c0-8d1e-3f4a5b6c7d8e",
     "ci": "7179895",
     "complement": "1D",
     "firstName": "ABIGAIL SOLEDAD",
@@ -426,7 +429,7 @@ Actualiza datos personales de la ficha del socio (re-cifrando PII y recalculando
 Procesa el reingreso de un socio retirado sobre su mismo `(ci, complement)` en modo `RECOVERY` o `NEW_AFFILIATION`, registrando de inmediato el depósito inicial en `kardex_movimientos` para `(rejoinYear, rejoinMonth)` (el Worker omite automáticamente ese mes).
 
 - **Permisos:** `ADMINISTRADOR`, `OPERADOR`.
-- **Path Params:** `id` *(long)*.
+- **Path Params:** `id` *(Guid / UUID)*.
 - **Request Body (Modo `RECOVERY` — recuperación con `>= 50%` del retiro definitivo):**
   ```json
   {
@@ -450,8 +453,8 @@ Procesa el reingreso de un socio retirado sobre su mismo `(ci, complement)` en m
 - **Response `200 OK`:**
   ```json
   {
-    "memberId": 12,
-    "affiliationId": 46,
+    "memberId": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
+    "affiliationId": "e5f6a7b8-9c0d-41e2-8f3a-5b6c7d8e9f0a",
     "affiliationNumber": 2,
     "mode": "NEW_AFFILIATION",
     "status": "ACTIVA",
@@ -477,10 +480,10 @@ Permite que el **Worker** omita el abono mensual de un socio en meses selecciona
 - **Response `200 OK`:**
   ```json
   {
-    "memberId": 12,
+    "memberId": "a1b2c3d4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
     "pauses": [
       {
-        "id": 3,
+        "id": "f6a7b8c9-0d1e-42f3-8a4b-6c7d8e9f0a1b",
         "type": "FROM_DATE_INDEFINITE",
         "startYear": 2026,
         "startMonth": 7,

@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 
 -- 3. SOCIOS (Ficha personal cifrada + cuota mensual vigente)
 CREATE TABLE IF NOT EXISTS socios (
-    id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id                      UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
     usuario_id              UUID          NOT NULL UNIQUE REFERENCES usuarios(id),
     ci_cifrado              TEXT          NOT NULL,
     complemento_cifrado     TEXT,
@@ -50,8 +50,8 @@ CREATE TABLE IF NOT EXISTS socios (
 
 -- 4. AFILIACIONES (Múltiples ciclos por mismo C.I.: 1ª, 2ª afiliación o recuperación)
 CREATE TABLE IF NOT EXISTS afiliaciones (
-    id                          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    socio_id                    BIGINT        NOT NULL REFERENCES socios(id),
+    id                          UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+    socio_id                    UUID          NOT NULL REFERENCES socios(id),
     numero_afiliacion           INT           NOT NULL DEFAULT 1 CHECK (numero_afiliacion >= 1),
     fecha_ingreso_anio          INT           NOT NULL,
     fecha_ingreso_mes           INT           NOT NULL CHECK (fecha_ingreso_mes BETWEEN 1 AND 12),
@@ -73,8 +73,8 @@ CREATE TABLE IF NOT EXISTS afiliaciones (
 
 -- 5. PAUSAS DE APORTES AUTOMÁTICOS (El Worker omite abonos sin desactivar cuenta ni frenar intereses)
 CREATE TABLE IF NOT EXISTS pausas_aportes (
-    id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    afiliacion_id           BIGINT       NOT NULL REFERENCES afiliaciones(id),
+    id                      UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    afiliacion_id           UUID         NOT NULL REFERENCES afiliaciones(id),
     tipo                    VARCHAR(30)  NOT NULL CHECK (tipo IN ('FROM_DATE_INDEFINITE', 'SPECIFIC_PERIODS')),
     anio_inicio             INT,
     mes_inicio              INT          CHECK (mes_inicio IS NULL OR mes_inicio BETWEEN 1 AND 12),
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS descuentos_cierre_anual (
 -- 8. KARDEX CONTABLE 100% INMUTABLE (INSERT-ONLY; blindado por trigger en 02_triggers.sql)
 CREATE TABLE IF NOT EXISTS kardex_movimientos (
     id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    afiliacion_id           BIGINT        NOT NULL REFERENCES afiliaciones(id),
+    afiliacion_id           UUID          NOT NULL REFERENCES afiliaciones(id),
     gestion_id              BIGINT        NOT NULL REFERENCES gestiones(id),
     fecha_movimiento        DATE          NOT NULL,
     anio_periodo            INT           NOT NULL,
@@ -151,8 +151,8 @@ CREATE TABLE IF NOT EXISTS kardex_movimientos (
 
 -- 9. SOLICITUDES DE CAMBIO DE CUOTA (Flujo con respaldo físico PDF + aprobación del Admin)
 CREATE TABLE IF NOT EXISTS solicitudes_cambio_cuota (
-    id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    socio_id                BIGINT        NOT NULL REFERENCES socios(id),
+    id                      UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+    socio_id                UUID          NOT NULL REFERENCES socios(id),
     cuota_anterior          NUMERIC(18,2) NOT NULL,
     cuota_solicitada        NUMERIC(18,2) NOT NULL CHECK (cuota_solicitada >= 100.00),
     estado                  VARCHAR(20)   NOT NULL DEFAULT 'PENDIENTE'

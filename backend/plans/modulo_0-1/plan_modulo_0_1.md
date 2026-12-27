@@ -25,6 +25,8 @@ Implementar la base del Backend en **.NET 10 (`net10.0`)** con **Arquitectura He
   - **Unicidad real sobre el par `(ci, complement)`:** `ci_hash = HMAC-SHA256("{ci}|{complement_upper_or_empty}")`. Así, `1892666` sin complemento y `1892666` con complemento `1D` son dos personas distintas sin colisión.
   - **Contraseña inicial por defecto:** siempre únicamente los dígitos base de `ci` (sin complemento).
   - **Búsquedas (`GET /api/v1/members?q=...`):** completamente insensibles a mayúsculas, minúsculas y acentos sobre `ci`, `complement`, `firstName` y `lastName`.
+- **Paginación por Token (Cursor):** Todo listado paginado (ej. `GET /api/v1/members`) usa `pageToken` (Base64URL opaco) + `pageSize` en entrada y devuelve `nextPageToken` (`null` en la última página) + `hasMore`. Si `pageToken` es inválido, devuelve `400 VALIDACION_FALLIDA`.
+- **Estrategia de IDs:** `Guid` (`UUID`) para `usuarios`, `socios`, `afiliaciones` y `pausas_aportes`; `long` (`BIGINT`) para `kardex_movimientos` y tablas técnicas internas (`refresh_tokens`, `codigos_verificacion_otp`, `auditoria_reseteo_password`).
 
 ---
 
