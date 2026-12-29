@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS socios (
     ci_hash                 VARCHAR(64)   NOT NULL UNIQUE,
     nombres_cifrado         TEXT          NOT NULL,
     apellidos_cifrado       TEXT          NOT NULL,
+    telefono_cifrado        TEXT,                                   -- Opcional; precargado/guardado desde solicitud de cambio de cuota
     cuota_mensual           NUMERIC(18,2) NOT NULL CHECK (cuota_mensual >= 100.00),
     created_by              UUID          REFERENCES usuarios(id),
     created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
@@ -99,13 +100,14 @@ CREATE TABLE IF NOT EXISTS gestiones (
     fecha_inicio            DATE          NOT NULL,                 -- Ej. 2026-06-01
     fecha_fin               DATE          NOT NULL,                 -- Ej. 2027-05-31
     tasa_interes_anual      NUMERIC(8,4)  NOT NULL DEFAULT 4.0000 CHECK (tasa_interes_anual >= 0),
-    factor_excedente        NUMERIC(8,4)  NOT NULL DEFAULT 1.1000 CHECK (factor_excedente >= 1.0000),
+    factor_excedente        NUMERIC(12,8) NOT NULL DEFAULT 1.10000000 CHECK (factor_excedente >= 1.00000000),
     dia_aporte_mensual      INT           NOT NULL DEFAULT 25 CHECK (dia_aporte_mensual BETWEEN 1 AND 28),
     dia_interes_corte       INT           NOT NULL DEFAULT 28 CHECK (dia_interes_corte BETWEEN 1 AND 31),
     cierre_anual_automatico BOOLEAN       NOT NULL DEFAULT FALSE,
     dia_cierre_anual        INT           CHECK (dia_cierre_anual IS NULL OR dia_cierre_anual BETWEEN 1 AND 31),
     cierre_solicitado_por   UUID          REFERENCES usuarios(id),  -- Señal para que el Worker ejecute el cierre manual
     cierre_solicitado_at    TIMESTAMPTZ,
+    certificado_requiere_firma_socio BOOLEAN NOT NULL DEFAULT FALSE, -- Si TRUE, exige firma digital del socio en el certificado anual
     cerrada                 BOOLEAN       NOT NULL DEFAULT FALSE,
     created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     CHECK (fecha_fin > fecha_inicio),
@@ -142,25 +144,31 @@ CREATE TABLE IF NOT EXISTS kardex_movimientos (
     monto                   NUMERIC(18,2) NOT NULL,                 -- Siempre redondeado a 2 decimales
     saldo_anterior          NUMERIC(18,2) NOT NULL,
     saldo_resultante        NUMERIC(18,2) NOT NULL,
-    tasa_aplicada           NUMERIC(8,4),                           -- Obligatoria en INTERES_TRIMESTRAL / EXCEDENTE_ANUAL
+    tasa_aplicada           NUMERIC(12,8),                          -- Obligatoria en INTERES_TRIMESTRAL / EXCEDENTE_ANUAL (soporta factores de hasta 8 decimales)
     movimiento_origen_id    BIGINT        REFERENCES kardex_movimientos(id),
     observacion             VARCHAR(300),
     created_by              UUID          REFERENCES usuarios(id),  -- NULL si fue generado por el Worker
     created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 
--- 9. SOLICITUDES DE CAMBIO DE CUOTA (Flujo con respaldo físico PDF + aprobación del Admin)
+-- 9. SOLICITUDES DE CAMBIO DE CUOTA (Cartas Incremento/Disminución + aprobación del Admin + vigencia por mes)
 CREATE TABLE IF NOT EXISTS solicitudes_cambio_cuota (
     id                      UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
     socio_id                UUID          NOT NULL REFERENCES socios(id),
+    tipo_cambio             VARCHAR(20)   NOT NULL CHECK (tipo_cambio IN ('INCREMENTO', 'DISMINUCION')),
     cuota_anterior          NUMERIC(18,2) NOT NULL,
     cuota_solicitada        NUMERIC(18,2) NOT NULL CHECK (cuota_solicitada >= 100.00),
+    anio_efectivo           INT           NOT NULL,
+    mes_efectivo            INT           NOT NULL CHECK (mes_efectivo BETWEEN 1 AND 12),
     estado                  VARCHAR(20)   NOT NULL DEFAULT 'PENDIENTE'
-                            CHECK (estado IN ('PENDIENTE', 'APROBADA', 'RECHAZADA')),
+                            CHECK (estado IN ('PENDIENTE', 'APROBADA', 'RECHAZADA', 'CANCELADA')),
+    aplicada                BOOLEAN       NOT NULL DEFAULT FALSE,   -- TRUE cuando el Worker ya actualizó socios.cuota_mensual
+    aplicada_at             TIMESTAMPTZ,
     observacion_admin       VARCHAR(300),
     revisado_por            UUID          REFERENCES usuarios(id),
     revisado_at             TIMESTAMPTZ,
-    created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+    created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    CHECK (cuota_solicitada <> cuota_anterior)
 );
 
 -- 10. EJECUCIONES DEL WORKER (Control estricto de idempotencia)
@@ -204,6 +212,32 @@ CREATE TABLE IF NOT EXISTS auditoria_reseteo_password (
     completado_at           TIMESTAMPTZ
 );
 
+-- 13. CATÁLOGO DE FIRMANTES DIRECTIVOS (Reutilizable entre gestiones, firmas PNG transparentes en Base64)
+CREATE TABLE IF NOT EXISTS firmantes_catalogo (
+    id                      UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    nombre_completo         VARCHAR(150) NOT NULL,
+    ci_cifrado              TEXT,                                   -- Opcional, cifrado AES-256-GCM
+    cargo_defecto           VARCHAR(100) NOT NULL,                  -- Ej. 'PRESIDENTE', 'SECRETARIO DE FINANZAS'
+    institucion             VARCHAR(100) NOT NULL DEFAULT 'FCPyD',
+    firma_base64            TEXT         NOT NULL,                  -- PNG transparente dibujado en pantalla
+    activo                  BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_by              UUID         REFERENCES usuarios(id),
+    created_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at              TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+-- 14. ASIGNACIÓN DE FIRMANTES POR GESTIÓN (Permite 2, 3, 4 o más firmas según cada gestión y cargo específico)
+CREATE TABLE IF NOT EXISTS gestion_firmantes (
+    id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    gestion_id              BIGINT       NOT NULL REFERENCES gestiones(id) ON DELETE CASCADE,
+    firmante_id             UUID         NOT NULL REFERENCES firmantes_catalogo(id),
+    orden                   INT          NOT NULL CHECK (orden >= 1),
+    cargo_en_gestion        VARCHAR(100) NOT NULL,                  -- Ej. 'GESTION FINANCIERA' en 24-25, 'SECRETARIO DE FINANZAS' en 25-26
+    etiqueta                VARCHAR(80),                            -- Opcional, ej. 'Entrega conforme'
+    UNIQUE (gestion_id, orden),
+    UNIQUE (gestion_id, firmante_id)
+);
+
 -- ============================================================================
 -- ÍNDICES PRINCIPALES (consultas rápidas desde EF Core / Dapper sin SPs)
 -- ============================================================================
@@ -214,4 +248,7 @@ CREATE INDEX IF NOT EXISTS idx_kardex_afil_gestion_fecha  ON kardex_movimientos 
 CREATE INDEX IF NOT EXISTS idx_kardex_afil_periodo_tipo   ON kardex_movimientos (afiliacion_id, anio_periodo, mes_periodo, tipo_movimiento);
 CREATE INDEX IF NOT EXISTS idx_kardex_gestion_periodo     ON kardex_movimientos (gestion_id, anio_periodo, mes_periodo);
 CREATE INDEX IF NOT EXISTS idx_solicitudes_estado_fecha   ON solicitudes_cambio_cuota (estado, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_solicitudes_socio_estado   ON solicitudes_cambio_cuota (socio_id, estado);
+CREATE INDEX IF NOT EXISTS idx_solicitudes_aprobadas_pend ON solicitudes_cambio_cuota (estado, aplicada, anio_efectivo, mes_efectivo);
 CREATE INDEX IF NOT EXISTS idx_auditoria_reset_fecha      ON auditoria_reseteo_password (solicitado_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gestion_firmantes_gestion  ON gestion_firmantes (gestion_id, orden);

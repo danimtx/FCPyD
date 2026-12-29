@@ -117,6 +117,7 @@ El Worker es un servicio independiente `.NET 10` con su propia Arquitectura Hexa
 
 1. **`APORTE_MENSUAL`** (`periodo_clave`: `'YYYY-MM'`, ej. `'2026-06'`)
    - Dispara cuando `today.Day >= gestion.dia_aporte_mensual` dentro del rango `[fecha_inicio, fecha_fin]` de la gestión abierta.
+   - **Paso previo (vigencia de cambios de cuota aprobados):** busca solicitudes en `solicitudes_cambio_cuota` con `estado = 'APROBADA'`, `aplicada = FALSE` y `(anio_efectivo, mes_efectivo) <= (anio_actual, mes_actual)`. Para cada una actualiza `socios.cuota_mensual = cuota_solicitada` y marca `aplicada = TRUE`, `aplicada_at = NOW()`. *(Si el Admin aprobó después del corte de ese mes, aplicará a partir del siguiente corte sin recalcular retroactivamente).*
    - Selecciona todas las `afiliaciones` con `estado = 'ACTIVA'`.
    - **Omite** la afiliación si:
      - Ya posee `APORTE_INICIAL`, `APORTE_MENSUAL` o `APORTE_RECUPERACION` (no extornado) en `(anio, mes)`.

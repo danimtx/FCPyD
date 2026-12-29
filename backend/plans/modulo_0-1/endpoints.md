@@ -281,6 +281,7 @@ Ficha completa del socio + vista resumen financiera de la gestión activa.
     "lastName": "ALBA DURAN",
     "email": "rosmery@uajms.edu.bo",
     "emailVerified": true,
+    "phone": "72912345",
     "isUserActive": true,
     "monthlyFee": 100.00,
     "activeAffiliation": {
@@ -362,6 +363,7 @@ Alta atómica de un socio nuevo.
     "firstName": "ABIGAIL SOLEDAD",
     "lastName": "ABAN PIZARRO",
     "email": "abigail@uajms.edu.bo",
+    "phone": null,
     "monthlyFee": 100.00,
     "initialDepositAmount": 150.00,
     "joinYear": 2026,
@@ -378,6 +380,7 @@ Alta atómica de un socio nuevo.
     "complement": null,
     "fullName": "ABIGAIL SOLEDAD ABAN PIZARRO",
     "email": "abigail@uajms.edu.bo",
+    "phone": null,
     "monthlyFee": 100.00,
     "currentBalance": 150.00
   }
@@ -402,7 +405,8 @@ Actualiza datos personales de la ficha del socio (re-cifrando PII y recalculando
     "complement": "1D",
     "firstName": "ABIGAIL SOLEDAD",
     "lastName": "ABAN PIZARRO",
-    "email": "abigail@uajms.edu.bo"
+    "email": "abigail@uajms.edu.bo",
+    "phone": "72912345"
   }
   ```
 - **Response `200 OK`:**
@@ -414,6 +418,7 @@ Actualiza datos personales de la ficha del socio (re-cifrando PII y recalculando
     "firstName": "ABIGAIL SOLEDAD",
     "lastName": "ABAN PIZARRO",
     "email": "abigail@uajms.edu.bo",
+    "phone": "72912345",
     "emailVerified": true
   }
   ```
